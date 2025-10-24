@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Backend API Test</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            max-width: 800px; 
+            margin: 50px auto; 
+            padding: 20px; 
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #dc2626;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background: #b91c1c; }
+        .result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+        }
+        .success { background: #d1fae5; border-left: 4px solid #10b981; }
+        .error { background: #fed7d7; border-left: 4px solid #ef4444; }
+        .info { background: #dbeafe; border-left: 4px solid #3b82f6; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Call Center Backend API Test</h1>
+        <p>Test the backend functionality directly from the browser</p>
+        
+        <div>
+            <button onclick="testHealthCheck()">Test Health Check</button>
+            <button onclick="testGetCustomers()">Get Customers</button>
+            <button onclick="testGetCampaigns()">Get Campaigns</button>
+            <button onclick="testGetMetrics()">Get Dashboard Metrics</button>
+            <button onclick="testMakeCall()">Make Test Call</button>
+            <button onclick="clearResults()">Clear Results</button>
+        </div>
+
+        <div id="results"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000/api';
+        
+        function log(message, type = 'info') {
+            const results = document.getElementById('results');
+            const div = document.createElement('div');
+            div.className = `result ${type}`;
+            div.textContent = new Date().toLocaleTimeString() + ': ' + message;
+            results.appendChild(div);
+            results.scrollTop = results.scrollHeight;
+        }
+
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+
+        async function apiCall(endpoint, options = {}) {
+            try {
+                const response = await fetch(API_BASE + endpoint, options);
+                const data = await response.json();
+                return { success: true, data, status: response.status };
+            } catch (error) {
+                return { success: false, error: error.message };
+            }
+        }
+
+        async function testHealthCheck() {
+            log('Testing health check...', 'info');
+            const result = await apiCall('/health');
+            
+            if (result.success) {
+                log(`✅ Health check passed: ${result.data.status}`, 'success');
+                log(`📊 Stats: ${JSON.stringify(result.data.calls)}`, 'success');
+            } else {
+                log(`❌ Health check failed: ${result.error}`, 'error');
+            }
+        }
+
+        async function testGetCustomers() {
+            log('Getting customers...', 'info');
+            const result = await apiCall('/customers');
+            
+            if (result.success) {
+                log(`✅ Found ${result.data.length} customers`, 'success');
+                result.data.forEach((customer, i) => {
+                    log(`👤 Customer ${i+1}: ${customer.name} (${customer.phone})`, 'success');
+                });
+            } else {
+                log(`❌ Failed to get customers: ${result.error}`, 'error');
+            }
+        }
+
+        async function testGetCampaigns() {
+            log('Getting campaigns...', 'info');
+            const result = await apiCall('/campaigns');
+            
+            if (result.success) {
+                log(`✅ Found ${result.data.length} campaigns`, 'success');
+                result.data.forEach((campaign, i) => {
+                    log(`📋 Campaign ${i+1}: ${campaign.name}`, 'success');
+                });
+            } else {
+                log(`❌ Failed to get campaigns: ${result.error}`, 'error');
+            }
+        }
+
+        async function testGetMetrics() {
+            log('Getting dashboard metrics...', 'info');
+            const result = await apiCall('/dashboard/metrics');
+            
+            if (result.success) {
+                log('✅ Dashboard metrics loaded successfully', 'success');
+                log(`📞 Total calls today: ${result.data.totalCallsToday}`, 'success');
+                log(`📈 Success rate: ${result.data.successRate}%`, 'success');
+                log(`💰 Revenue impact: ${result.data.revenueImpact}`, 'success');
+                log(`🔥 Active calls: ${result.data.activeCalls.length}`, 'success');
+            } else {
+                log(`❌ Failed to get metrics: ${result.error}`, 'error');
+            }
+        }
+
+        async function testMakeCall() {
+            log('Initiating test call...', 'info');
+            
+            const callData = {
+                phoneNumber: '+1555123TEST',
+                priority: 'high'
+            };
+
+            const result = await apiCall('/calls/make', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(callData)
+            });
+            
+            if (result.success) {
+                log(`✅ Call initiated successfully!`, 'success');
+                log(`📞 Call ID: ${result.data.call.id}`, 'success');
+                log(`📍 Queue position: ${result.data.queuePosition}`, 'success');
+                log(`🎯 Initial status: ${result.data.call.status}`, 'success');
+                
+                // Check status after a few seconds
+                setTimeout(async () => {
+                    const statusResult = await apiCall(`/calls/${result.data.call.id}`);
+                    if (statusResult.success) {
+                        log(`📞 Updated status: ${statusResult.data.status}`, 'success');
+                        if (statusResult.data.transcript) {
+                            log(`💬 Transcript: ${statusResult.data.transcript.substring(0, 100)}...`, 'success');
+                        }
+                    }
+                }, 3000);
+                
+            } else {
+                log(`❌ Call failed: ${result.error}`, 'error');
+            }
+        }
+
+        // Test connection on page load
+        window.onload = function() {
+            log('🚀 Backend API tester loaded', 'info');
+            testHealthCheck();
+        };
+    </script>
+</body>
+</html>
